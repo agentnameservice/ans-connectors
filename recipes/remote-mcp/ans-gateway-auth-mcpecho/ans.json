@@ -1,0 +1,60 @@
+{
+  "schema_version": "ans-readiness.v1",
+  "project": {
+    "name": "ANS Gateway Auth — MCP Echo Fixture",
+    "description": "Reproducible local loopback remote MCP Streamable HTTP recipe wrapping the pinned ans-gateway-auth mcpecho echo path with pre-application-data ANS SDK v0.2.0 verification.",
+    "homepage": "https://github.com/agentnameservice/ans-gateway-auth",
+    "docs_url": "https://github.com/agentnameservice/ans-gateway-auth/tree/b734752a2aa336fd4eaf2842d7c7067c9b3d6c2a/examples/mcpecho",
+    "maintainer": "agentnameservice"
+  },
+  "source": {
+    "url": "https://github.com/agentnameservice/ans-gateway-auth",
+    "ref": "b734752a2aa336fd4eaf2842d7c7067c9b3d6c2a",
+    "path": "examples/mcpecho"
+  },
+  "ans": {
+    "api_profile": "v1",
+    "transparency_url": "https://tlog.fixture.ans.example",
+    "install": {
+      "method": "sdk",
+      "package": "github.com/agentnameservice/ans-sdk-go",
+      "version": "v0.2.0",
+      "docs_url": "https://github.com/agentnameservice/ans-sdk-go/releases/tag/v0.2.0"
+    }
+  },
+  "identity": {
+    "host": "mcpecho.fixture.ans.example",
+    "version": "v1.0.0"
+  },
+  "endpoint": {
+    "url": "https://mcpecho.fixture.ans.example/mcp",
+    "protocol": "MCP",
+    "transports": [
+      "STREAMABLE-HTTP"
+    ],
+    "functions": [
+      {
+        "id": "echo",
+        "name": "echo",
+        "description": "Harmless read-only echo tool exercised only after TLS and ANS peer verification succeed.",
+        "read_only": true
+      }
+    ]
+  },
+  "tests": {
+    "setup": "local-loopback-tls-mcpecho",
+    "verify": "ans-sdk-go-verify-server-tls-hook",
+    "connect": "mcp-streamable-http-echo"
+  },
+  "evidence": {
+    "network": "local-fixture",
+    "allowlist": [
+      "mcpecho.fixture.ans.example",
+      "tlog.fixture.ans.example"
+    ],
+    "scope": [
+      "recipe_tested",
+      "client_tested"
+    ]
+  }
+}

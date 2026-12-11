@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Validate recipes and fixtures
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-recipes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-metadata:
+    name: Validate schema, templates, and fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.26.x"
+          cache: true
+
+      - name: Verify Go module graph
+        run: go mod verify
+
+      - name: Run schema, parser, and importer unit tests
+        run: go test -race -count=1 ./internal/recipe/...
+
+      - name: Validate starter templates, fixtures, and canonical recipe
+        run: make validate
+
+      - name: Verify failing fixtures are rejected
+        run: |
+          for f in fixtures/recipes/failing/*.json fixtures/recipes/failing/*.yaml; do
+            if go run ./cmd/ans-recipe-import --validate "$f" >/dev/null 2>&1; then
+              echo "::error::Expected failing fixture to be rejected: $f"
+              exit 1
+            fi
+          done
+
+  trusted-mcp-fixture:
+    name: Local loopback MCP + ANS SDK verification tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.26.x"
+          cache: true
+
+      - name: Build all packages
+        run: go build ./...
+
+      - name: Run loopback TLS + ANS SDK v0.2.0 MCP integration tests
+        run: go test -race -count=1 -v ./internal/mcpfixture/...
+
+      - name: Run reproducible local MCP demo
+        run: make demo

@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+schema_version: ans-readiness.v1
+project:
+  name: Acme Remote MCP Echo
+  description: Pinned remote MCP echo connector for schema parity testing.
+  homepage: https://acme-mcp.invalid-not-reserved.org
+  docs_url: https://acme-mcp.invalid-not-reserved.org/docs
+  maintainer: acme-maintainers
+source:
+  url: https://github.com/agentnameservice/ans-gateway-auth
+  ref: b734752a2aa336fd4eaf2842d7c7067c9b3d6c2a
+  path: examples/mcpecho
+ans:
+  api_profile: v1
+  install:
+    method: sdk
+    package: github.com/agentnameservice/ans-sdk-go
+    version: v0.2.0
+    docs_url: https://github.com/agentnameservice/ans-sdk-go/releases/tag/v0.2.0
+identity:
+  host: mcp.acme-agent.org
+  version: v1.0.0
+endpoint:
+  url: https://mcp.acme-agent.org/mcp
+  protocol: MCP
+  transports:
+    - STREAMABLE-HTTP
+  functions:
+    - id: echo
+      name: echo
+      description: Echoes supplied text without side effects.
+      read_only: true
+tests:
+  setup: local-loopback-tls-mcpecho
+  verify: ans-sdk-go-verify-server-tls-hook
+  connect: mcp-streamable-http-echo
+evidence:
+  network: offline
+  scope:
+    - recipe_tested
