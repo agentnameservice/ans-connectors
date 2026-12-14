@@ -41,7 +41,7 @@ jobs:
       - name: Run schema, parser, and importer unit tests
         run: go test -race -count=1 ./internal/recipe/...
 
-      - name: Validate starter templates, fixtures, and canonical recipe
+      - name: Validate starter templates, fixtures, and all submitted recipes
         run: make validate
 
       - name: Verify failing fixtures are rejected
