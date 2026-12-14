@@ -12,7 +12,14 @@ import (
 	"testing"
 
 	"github.com/agentnameservice/ans-connectors/internal/recipe"
+	"github.com/agentnameservice/ans-connectors/schemas"
 )
+
+func TestSchemaDigestPinned(t *testing.T) {
+	if err := schemas.VerifyANSReadinessV1Digest(); err != nil {
+		t.Fatalf("schema digest verification failed: %v", err)
+	}
+}
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
