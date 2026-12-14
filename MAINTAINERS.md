@@ -1,25 +1,10 @@
 # Maintainers
 
-The repository's Maintainer and Reviewer teams are identified by `CODEOWNERS`.
+The [ans-connectors-maintainers team](https://github.com/orgs/agentnameservice/teams/ans-connectors-maintainers)
+maintains this repository. The
+[ans-connectors-reviewers team](https://github.com/orgs/agentnameservice/teams/ans-connectors-reviewers)
+provides reviews and issue triage.
+
 Current membership and GitHub access are recorded in
 [the organization team configuration](https://github.com/agentnameservice/.github/blob/main/peribolos.yml).
-Membership changes follow the
-[Contributor Ladder](https://github.com/agentnameservice/governance/blob/main/CONTRIBUTOR_LADDER.md).
-
-## Quiet periods
-
-| From | To | Note |
-| --- | --- | --- |
-| | | |
-
-## Interim appointments
-
-| GitHub | Role | Interim until | Decision |
-| --- | --- | --- | --- |
-| | | | |
-
-## Emeritus
-
-| Name | GitHub | Former role | Until |
-| --- | --- | --- | --- |
-| | | | |
+Propose membership changes there through a reviewed pull request.
