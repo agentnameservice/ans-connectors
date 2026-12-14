@@ -97,16 +97,24 @@ for dir in "${RECIPE_DIRS[@]}"; do
   fi
 done
 
+render_summary_markdown() {
+  echo "<!-- ans-readiness-check -->"
+  echo "### ANS Connector Recipe Validation"
+  echo ""
+  echo "| Recipe | Metadata Validation | Readiness Score |"
+  echo "| --- | --- | --- |"
+  for row in "${SUMMARY_ROWS[@]}"; do
+    echo "${row}"
+  done
+}
+
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  {
-    echo "### ANS Connector Recipe Validation"
-    echo ""
-    echo "| Recipe | Metadata Validation | Readiness Score |"
-    echo "| --- | --- | --- |"
-    for row in "${SUMMARY_ROWS[@]}"; do
-      echo "${row}"
-    done
-  } >> "${GITHUB_STEP_SUMMARY}"
+  render_summary_markdown >> "${GITHUB_STEP_SUMMARY}"
+fi
+
+if [[ -n "${SUMMARY_OUT_DIR:-}" ]]; then
+  mkdir -p "${SUMMARY_OUT_DIR}"
+  render_summary_markdown > "${SUMMARY_OUT_DIR}/comment.md"
 fi
 
 exit "${FAILED}"

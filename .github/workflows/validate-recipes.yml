@@ -42,7 +42,23 @@ jobs:
         run: go test -race -count=1 ./internal/recipe/...
 
       - name: Validate starter templates, fixtures, and all submitted recipes
-        run: make validate
+        env:
+          SUMMARY_OUT_DIR: ${{ runner.temp }}/ans-pr-summary
+        run: |
+          mkdir -p "${SUMMARY_OUT_DIR}"
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            printf '%s\n' "${{ github.event.pull_request.number }}" > "${SUMMARY_OUT_DIR}/pr-number.txt"
+          fi
+          make validate
+
+      - name: Upload sanitized PR validation summary
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ans-readiness-pr-summary
+          path: ${{ runner.temp }}/ans-pr-summary
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Verify failing fixtures are rejected
         run: |
