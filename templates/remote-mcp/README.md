@@ -64,3 +64,14 @@ go run ./cmd/ans-recipe-import \
 go run ./cmd/ans-recipe-import \
   --validate recipes/remote-mcp/<your-connector>/ans.json
 ```
+
+5. Optional CI check in your own repository (once a tagged `ans-sdk-go` release ships `ans-cli readiness`):
+
+```yaml
+- uses: agentnameservice/ans-connectors@<pinned-commit-or-tag>
+  with:
+    recipe: auto
+    profile: pr
+    min-score: "75"
+    cli-version: "<pinned-ans-cli-release-tag>"
+```

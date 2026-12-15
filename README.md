@@ -8,20 +8,56 @@ The [ANS specifications](https://github.com/agentnameservice/ans-spec) describe 
 
 ## Start Here
 
-1. **Run the first remote MCP recipe locally** (no production account, domain, or live registration required):
+1. **Install `ans-cli`** from [agentnameservice/ans-sdk-go releases](https://github.com/agentnameservice/ans-sdk-go/releases):
+   ```sh
+   # Homebrew (macOS / Linux)
+   brew install agentnameservice/tap/ans-cli
+
+   # Or install from source (Go 1.25+)
+   go install github.com/agentnameservice/ans-sdk-go/cmd/ans-cli@v0.2.0
+   ```
+   Official release archives for Linux, macOS, and Windows (`amd64` / `arm64`) include `checksums.txt` for SHA-256 verification.
+2. **Run the first remote MCP recipe locally** (no production account, domain, or live registration required):
    ```sh
    make validate
    make demo
    make test
    ```
    See [recipes/remote-mcp/ans-gateway-auth-mcpecho/README.md](recipes/remote-mcp/ans-gateway-auth-mcpecho/README.md) for pinned provenance, expected output, and local-fixture limitations.
-2. **Author a new remote MCP recipe** starting from [templates/remote-mcp/](templates/remote-mcp/README.md) and the versioned schema in [schemas/ans-readiness.v1.schema.json](schemas/ans-readiness.v1.schema.json).
-3. **Import and validate metadata deterministically** from a clean local Git checkout:
+3. **Author a new remote MCP recipe** starting from [templates/remote-mcp/](templates/remote-mcp/README.md) and the versioned schema in [schemas/ans-readiness.v1.schema.json](schemas/ans-readiness.v1.schema.json).
+4. **Import and validate metadata deterministically** from a clean local Git checkout:
    ```sh
    go run ./cmd/ans-recipe-import \
      --source <path-to-clean-checkout> \
      --output recipes/remote-mcp/<your-connector>/ans.json
    ```
+
+## GitHub Action (CI)
+
+Once `ans-cli readiness` ships in a tagged `ans-sdk-go` release, add the reusable Action (`action.yml`) to any connector repository so every PR validates and scores `ans.json` / `ans.yaml`:
+
+```yaml
+name: ANS Readiness Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: agentnameservice/ans-connectors@<pinned-commit-or-tag>
+        with:
+          recipe: auto
+          profile: pr
+          min-score: "75"
+          cli-version: "<pinned-ans-cli-release-tag>"
+```
 
 ## Repository layout
 
