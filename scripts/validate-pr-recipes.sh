@@ -132,18 +132,18 @@ for dir in "${RECIPE_DIRS[@]}"; do
         pass_checks="$(jq -r '[.checks[] | select(.status == "PASS")] | length' "${art_file}")"
         fail_checks="$(jq -r '[.checks[] | select(.status == "FAIL")] | length' "${art_file}")"
 
-        result_label="Passes"
+        result_label="✅ Passes"
         if [[ "${readiness_pass}" != "true" || "${rc}" -ne 0 ]]; then
-          result_label="Fails"
+          result_label="❌ Fails"
           FAILED=1
         fi
 
         TABLE_ROWS+=("| \`${manifest}\` | ${repo_cell} | ${commit_cell} | **${score}** (${grade}) | ${min_score} | ${result_label} |")
 
-        check_rows="$(jq -r '.checks[] | "| `" + .check_id + "` | `" + .status + "` | `" + .severity + "` | `" + (.points|tostring) + "/" + (.max_points|tostring) + "` | " + (.message | gsub("\\|"; "\\\\|")) + (if .status == "FAIL" and (.remediation // "") != "" then "<br>_Fix: " + (.remediation | gsub("\\|"; "\\\\|")) + "_" else "" end) + " |"' "${art_file}")"
+        check_rows="$(jq -r '.checks[] | "| `" + .check_id + "` | " + (if .status == "PASS" then "✅ `PASS`" elif .status == "FAIL" then "❌ `FAIL`" elif .status == "WARN" then "⚠️ `WARN`" else "⏭️ `" + .status + "`" end) + " | `" + .severity + "` | `" + (.points|tostring) + "/" + (.max_points|tostring) + "` | " + (.message | gsub("\\|"; "\\\\|")) + (if .status == "FAIL" and (.remediation // "") != "" then "<br>_Fix: " + (.remediation | gsub("\\|"; "\\\\|")) + "_" else "" end) + " |"' "${art_file}")"
 
         block="<details>
-<summary>${manifest}: ${pass_checks}/${total_checks} checks passed (${fail_checks} failed) · scope: <code>${exercised_net}</code></summary>
+<summary>📍 ${manifest}: ${pass_checks}/${total_checks} checks passed (${fail_checks} failed) · scope: <code>${exercised_net}</code></summary>
 
 | Check | Status | Severity | Points | Details |
 | --- | --- | --- | ---: | --- |
@@ -153,14 +153,14 @@ ${check_rows}
 </details>"
         DETAILS_BLOCKS+=("${block}")
       else
-        TABLE_ROWS+=("| \`${manifest}\` | ${repo_cell} | ${commit_cell} | - | 75 | Fail (exit ${rc}) |")
+        TABLE_ROWS+=("| \`${manifest}\` | ${repo_cell} | ${commit_cell} | - | 75 | ❌ Fail (exit ${rc}) |")
         FAILED=1
       fi
     else
-      TABLE_ROWS+=("| \`${manifest}\` | ${repo_cell} | ${commit_cell} | Pending CLI release | 75 | Metadata valid |")
+      TABLE_ROWS+=("| \`${manifest}\` | ${repo_cell} | ${commit_cell} | Pending CLI release | 75 | ⏳ Metadata valid |")
     fi
   else
-    TABLE_ROWS+=("| \`${manifest}\` | ${repo_cell} | ${commit_cell} | 0 (F) | 75 | Fail (schema/validation) |")
+    TABLE_ROWS+=("| \`${manifest}\` | ${repo_cell} | ${commit_cell} | 0 (F) | 75 | ❌ Fail (schema/validation) |")
     FAILED=1
   fi
 done
@@ -206,15 +206,15 @@ jobs:
 render_summary_markdown() {
   echo "<!-- ans-readiness-check -->"
   if [[ "${FAILED}" -eq 0 && "${HAS_SCORES}" -eq 1 ]]; then
-    echo "## ANS readiness check passed"
+    echo "## ✅ ANS readiness check passed"
     echo ""
     echo "All discovered connector recipes cleared the 75-point offline readiness threshold and hard policy gates. No readiness changes are needed before maintainer review."
   elif [[ "${FAILED}" -eq 0 ]]; then
-    echo "## ANS recipe validation passed"
+    echo "## ✅ ANS recipe validation passed"
     echo ""
     echo "All discovered connector recipes passed schema and metadata validation. Automated readiness scoring activates once a tagged \`ans-sdk-go\` release ships \`ans-cli readiness\`."
   else
-    echo "## ANS readiness check failed"
+    echo "## ❌ ANS readiness check failed"
     echo ""
     echo "One or more connector recipes failed validation, a hard policy gate, or the 75-point threshold. Expand the check breakdown below for field-level fixes."
   fi
@@ -239,17 +239,18 @@ render_summary_markdown() {
     add_url="https://github.com/${FIRST_GH_REPO}/new/main?filename=.github/workflows/ans-readiness.yml&value=${encoded_wf}"
   fi
 
-  echo "### Add ANS Readiness Check to your repository"
+  echo "### 🛡️ Add ANS Readiness Check to your repository (recommended)"
   echo ""
-  echo "Run the same pinned \`ans-cli readiness\` check on every pull request in your own connector repository:"
+  echo "Keep this score from slipping: run the same pinned \`ans-cli readiness\` check on every pull request in your own repository."
   echo ""
-  echo "- **Catch regressions early:** Schema, provenance, secret hygiene, and local SDK verification run automatically before submission."
-  echo "- **Read-only by default:** Uses \`contents: read\`, no secrets, and SHA-256 checksum verification of official \`ans-cli\` releases."
+  echo "- 📈 **Catch regressions early.** Schema, provenance, secret hygiene, and local SDK verification run automatically on every push."
+  echo "- ⚡ **Faster review.** Fixes are verified in your CI before submitting to \`ans-connectors\`."
+  echo "- 🔒 **Locked down.** \`contents: read\` only, no secrets, credentials not persisted, SHA-256 verified \`ans-cli\` releases."
   if [[ -n "${add_url:-}" ]]; then
     echo ""
-    echo "**[Add readiness workflow to ${FIRST_GH_REPO}](${add_url})**"
+    echo "**[➕ Add readiness workflow to ${FIRST_GH_REPO}](${add_url})**"
     echo ""
-    echo "Opens GitHub's file editor with \`.github/workflows/ans-readiness.yml\` pre-filled; nothing changes until you review and commit."
+    echo "Opens GitHub's editor with \`.github/workflows/ans-readiness.yml\` pre-filled. Nothing changes until you review and commit."
   fi
   echo ""
   echo "<details>"
