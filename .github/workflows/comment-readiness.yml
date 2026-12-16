@@ -60,9 +60,9 @@ jobs:
             exit 1
           fi
 
-          # Bound comment body size and append workflow run link.
-          BODY="$(head -c 12000 "${BODY_FILE}")"
-          BODY="${BODY}"$'\n\n'"Workflow status: \`${CONCLUSION}\` ([run details](${RUN_URL}))"
+          # Bound comment body size and append workflow run + artifact link.
+          BODY="$(head -c 24000 "${BODY_FILE}")"
+          BODY="${BODY}"$'\n'"<sub>Workflow status: \`${CONCLUSION}\` · [Run details & readiness-artifact.json](${RUN_URL})</sub>"
 
           EXISTING_ID="$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments?per_page=100" \
             --jq '.[] | select(.body | contains("<!-- ans-readiness-check -->")) | .id' | head -n 1 || true)"
