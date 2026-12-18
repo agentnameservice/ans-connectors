@@ -11,7 +11,7 @@ The [ANS specifications](https://github.com/agentnameservice/ans-spec) describe 
 1. **Install `ans-cli`** from [agentnameservice/ans-sdk-go releases](https://github.com/agentnameservice/ans-sdk-go/releases):
    ```sh
    # Homebrew (macOS / Linux)
-   brew install agentnameservice/tap/ans-cli
+   brew install agentnameservice/ans/ans-cli
 
    # Or install from source (Go 1.25+)
    go install github.com/agentnameservice/ans-sdk-go/cmd/ans-cli@v0.2.0
