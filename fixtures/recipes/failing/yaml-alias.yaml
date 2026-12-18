@@ -1,0 +1,25 @@
+schema_version: ans-readiness.v1
+project:
+  name: &projname Alias Attack
+  description: *projname
+source:
+  url: https://github.com/agentnameservice/ans-gateway-auth
+  ref: b734752a2aa336fd4eaf2842d7c7067c9b3d6c2a
+ans:
+  api_profile: v1
+  install:
+    method: sdk
+    package: github.com/agentnameservice/ans-sdk-go
+    version: v0.2.0
+identity:
+  host: alias.acme-agent.org
+  version: v1.0.0
+endpoint:
+  url: https://alias.acme-agent.org/mcp
+  protocol: MCP
+  transports:
+    - STREAMABLE-HTTP
+tests:
+  setup: manual-pre-registration
+  verify: ans-sdk-verify-server
+  connect: mcp-initialize-readonly

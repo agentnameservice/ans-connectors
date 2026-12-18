@@ -1,0 +1,35 @@
+{
+  "schema_version": "ans-readiness.v1",
+  "project": {
+    "name": "Python Remote MCP via ans-cli"
+  },
+  "source": {
+    "url": "https://github.com/agentnameservice/ans-connectors",
+    "ref": "f2669ba4e6f55ec6701ced6782a94e1032a9ed7e"
+  },
+  "ans": {
+    "api_profile": "v1",
+    "install": {
+      "method": "cli",
+      "binary": "ans-cli",
+      "version": "v0.2.0",
+      "docs_url": "https://github.com/agentnameservice/ans-sdk-go/releases/tag/v0.2.0"
+    }
+  },
+  "identity": {
+    "host": "py-mcp.acme-agent.org",
+    "version": "v0.1.0"
+  },
+  "endpoint": {
+    "url": "https://py-mcp.acme-agent.org/mcp",
+    "protocol": "MCP",
+    "transports": [
+      "STREAMABLE-HTTP"
+    ]
+  },
+  "tests": {
+    "setup": "cli-pre-registration",
+    "verify": "ans-cli-verify-offline",
+    "connect": "mcp-initialize-readonly"
+  }
+}

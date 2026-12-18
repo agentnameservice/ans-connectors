@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: Apache-2.0
+# Publishes or updates one idempotent readiness summary comment on pull
+# requests using only sanitized artifacts produced by the read-only
+# `Validate recipes and fixtures` workflow. Never checks out or executes
+# untrusted PR code.
+name: Post readiness summary comment
+
+on:
+  workflow_run:
+    workflows: ["Validate recipes and fixtures"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: comment-readiness-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    name: Update PR readiness comment
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Download sanitized validation summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/summary"
+          if ! gh run download "${RUN_ID}" --repo "${REPO}" -n ans-readiness-pr-summary -D "${RUNNER_TEMP}/summary"; then
+            echo "No PR summary artifact found for run ${RUN_ID}; skipping comment."
+            exit 0
+          fi
+
+      - name: Create or update marked PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          PR_FILE="${RUNNER_TEMP}/summary/pr-number.txt"
+          BODY_FILE="${RUNNER_TEMP}/summary/comment.md"
+          if [[ ! -f "${PR_FILE}" || ! -f "${BODY_FILE}" ]]; then
+            echo "Summary files not present; skipping comment."
+            exit 0
+          fi
+
+          PR_NUMBER="$(tr -d '[:space:]' < "${PR_FILE}")"
+          if [[ ! "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
+            echo "Invalid PR number '${PR_NUMBER}'; refusing to comment." >&2
+            exit 1
+          fi
+
+          # Bound comment body size and append workflow run + artifact link.
+          BODY="$(head -c 24000 "${BODY_FILE}")"
+          BODY="${BODY}"$'\n'"<sub>Workflow status: \`${CONCLUSION}\` · [Run details & readiness-artifact.json](${RUN_URL})</sub>"
+
+          EXISTING_ID="$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '.[] | select(.body | contains("<!-- ans-readiness-check -->")) | .id' | head -n 1 || true)"
+
+          PAYLOAD="$(jq -n --arg body "${BODY}" '{body: $body}')"
+          if [[ -n "${EXISTING_ID}" ]]; then
+            printf '%s' "${PAYLOAD}" | gh api "repos/${REPO}/issues/comments/${EXISTING_ID}" -X PATCH --input - >/dev/null
+            echo "Updated existing readiness comment ${EXISTING_ID} on PR #${PR_NUMBER}."
+          else
+            printf '%s' "${PAYLOAD}" | gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -X POST --input - >/dev/null
+            echo "Created readiness comment on PR #${PR_NUMBER}."
+          fi

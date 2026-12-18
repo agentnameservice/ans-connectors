@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+name: ANS Readiness Check
+description: Thin wrapper around the pinned official ans-cli readiness checker with checksum verification.
+author: Agent Name Service
+
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  recipe:
+    description: Path to ans.json or ans.yaml, or 'auto' to auto-detect at repository root.
+    required: false
+    default: auto
+  profile:
+    description: Policy evaluation profile ('pr' or 'ote').
+    required: false
+    default: pr
+  online:
+    description: Enable optional read-only online checks (must remain false for ordinary PR checks).
+    required: false
+    default: "false"
+  format:
+    description: Primary rendered report format ('text', 'json', 'markdown', or 'sarif').
+    required: false
+    default: json
+  min-score:
+    description: Minimum readiness score (0-100) required to pass.
+    required: false
+    default: "75"
+  fail-on-severity:
+    description: Minimum failing severity that blocks policy ('critical', 'high', 'medium', 'low', 'info').
+    required: false
+    default: critical
+  upload-sarif:
+    description: Generate SARIF output alongside readiness-artifact.json for separately permissioned upload.
+    required: false
+    default: "false"
+  comment:
+    description: PR comment mode ('auto' or 'off'); commenting requires a separately permissioned workflow.
+    required: false
+    default: auto
+  allow-fixture-origins:
+    description: Permit RFC 2606 reserved domains for maintainer-controlled local-fixture recipes.
+    required: false
+    default: "false"
+  cli-version:
+    description: Exact pinned ans-cli release tag from agentnameservice/ans-sdk-go (never 'latest').
+    required: false
+    default: v0.2.0
+  cli-binary:
+    description: Optional path to a pre-built ans-cli binary (for development testing against a pinned SDK commit).
+    required: false
+    default: ""
+
+outputs:
+  score:
+    description: Readiness score (0-100).
+    value: ${{ steps.run.outputs.score }}
+  grade:
+    description: Readiness letter grade (A-F).
+    value: ${{ steps.run.outputs.grade }}
+  policy_pass:
+    description: Whether all hard policy gates passed ('true' or 'false').
+    value: ${{ steps.run.outputs.policy_pass }}
+  readiness_pass:
+    description: Whether policy gates and min-score threshold passed ('true' or 'false').
+    value: ${{ steps.run.outputs.readiness_pass }}
+  findings_total:
+    description: Total number of failing or warning checks.
+    value: ${{ steps.run.outputs.findings_total }}
+  report_path:
+    description: Path to the rendered readiness report.
+    value: ${{ steps.run.outputs.report_path }}
+  artifact_path:
+    description: Path to the versioned readiness-artifact.json file.
+    value: ${{ steps.run.outputs.artifact_path }}
+  sarif_path:
+    description: Path to the optional SARIF file when upload-sarif is enabled.
+    value: ${{ steps.run.outputs.sarif_path }}
+  action_exit_code:
+    description: Exit code returned by ans-cli readiness (0 pass, 1 policy failure, 2 invalid invocation/unavailable).
+    value: ${{ steps.run.outputs.action_exit_code }}
+  comment_status:
+    description: Comment status (skipped in read-only PR jobs).
+    value: ${{ steps.run.outputs.comment_status }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run pinned ans-cli readiness check
+      id: run
+      shell: bash
+      env:
+        INPUT_RECIPE: ${{ inputs.recipe }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_ONLINE: ${{ inputs.online }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_MIN_SCORE: ${{ inputs.min-score }}
+        INPUT_FAIL_ON_SEVERITY: ${{ inputs.fail-on-severity }}
+        INPUT_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_ALLOW_FIXTURE_ORIGINS: ${{ inputs.allow-fixture-origins }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+        INPUT_CLI_BINARY: ${{ inputs.cli-binary }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/run-readiness-action.sh"
