@@ -46,15 +46,20 @@ to agentnameservice/ans-connectors under recipes/remote-mcp/<name>/ans.json.
 
 ### README badge
 
-Once your connector recipe is merged, you can link back to it from your repository's README:
+Once your connector recipe is merged and passes readiness scoring in a release that ships `ans-cli readiness`, you can link back to it from your repository's README:
 
 ```markdown
 [![ANS Readiness](https://ansinfo.ai/badges/ans-ready.svg)](https://github.com/agentnameservice/ans-connectors)
 ```
 
-## GitHub Action (CI)
+## GitHub Action (CI) and Operating States
 
-Once `ans-cli readiness` ships in a tagged `ans-sdk-go` release, add the reusable Action (`action.yml`) to any connector repository so every PR validates and scores `ans.json` / `ans.yaml`:
+This repository includes the reusable composite Action (`action.yml`) and two explicit CI operating states:
+
+- **State A — Metadata validation only (current default):** While the latest published `ans-sdk-go` release (`v0.2.0`) does not yet ship `ans-cli readiness`, PR validation runs strict `ans-readiness.v1` schema and JSON/YAML metadata checks without fabricating readiness scores, badges, or unusable workflow install links.
+- **State B — Full readiness evaluation:** Once an official `ans-sdk-go` release ships `ans-cli readiness` (or during local/isolated development using `cli-binary`), the reusable Action downloads the pinned `ans-cli_<version>_<os>_<arch>.tar.gz` release archive, verifies its SHA-256 digest against `checksums.txt`, checks that the binary supports `readiness`, and emits structured outputs (`score`, `grade`, `policy_pass`, `readiness_pass`, `findings_total`, `report_path`, `artifact_path`, `sarif_path`, `action_exit_code`, `comment_status`).
+
+External repositories should only install the workflow below once a tagged `ans-sdk-go` release includes `ans-cli readiness` and both the Action reference and `cli-version` are pinned to immutable reviewed versions (never `@main` or `latest`):
 
 ```yaml
 name: ANS Readiness Check
@@ -70,14 +75,19 @@ jobs:
   readiness:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: agentnameservice/ans-connectors@<pinned-commit-or-tag>
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: agentnameservice/ans-connectors@<pinned-commit-sha-or-tag>
         with:
           recipe: auto
           profile: pr
           min-score: "75"
-          cli-version: "<pinned-ans-cli-release-tag>"
+          fail-on-severity: critical
+          cli-version: "<pinned-compatible-ans-cli-tag>"
 ```
+
+Automated PR comments are published by a separate `workflow_run` job (`.github/workflows/comment-readiness.yml`) with `actions: read`, `contents: read`, and `pull-requests: write`. It renders comments on the trusted default branch from the structured `summary.json` artifact, verifies the PR head commit SHA before posting, and updates only its own bot-authored comment. Note: GitHub executes `workflow_run` workflows from the default branch, so end-to-end automated commenting activates once `.github/workflows/comment-readiness.yml` is merged to `main`; validation results are always visible in the Actions job summary.
 
 ## Repository layout
 

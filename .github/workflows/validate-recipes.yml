@@ -39,19 +39,16 @@ jobs:
         run: go mod verify
 
       - name: Run schema, parser, and importer unit tests
-        run: go test -race -count=1 ./internal/recipe/...
+        run: go test -race -count=1 ./internal/recipe/... ./cmd/ans-recipe-import/...
 
       - name: Validate starter templates, fixtures, and all submitted recipes
         env:
           SUMMARY_OUT_DIR: ${{ runner.temp }}/ans-pr-summary
         run: |
           mkdir -p "${SUMMARY_OUT_DIR}"
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            printf '%s\n' "${{ github.event.pull_request.number }}" > "${SUMMARY_OUT_DIR}/pr-number.txt"
-          fi
           make validate
 
-      - name: Upload sanitized PR validation summary
+      - name: Upload structured PR validation summary
         if: always() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -68,6 +65,12 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Run Action, archive-installer, and PR comment regression tests
+        run: |
+          bash -n scripts/run-readiness-action.sh scripts/validate-pr-recipes.sh scripts/test-action-and-comments.sh
+          python3 -m unittest discover -s scripts -p "test_*.py"
+          bash scripts/test-action-and-comments.sh
 
   trusted-mcp-fixture:
     name: Local loopback MCP + ANS SDK verification tests

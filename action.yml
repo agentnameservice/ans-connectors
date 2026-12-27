@@ -45,9 +45,9 @@ inputs:
     required: false
     default: "false"
   cli-version:
-    description: Exact pinned ans-cli release tag from agentnameservice/ans-sdk-go (never 'latest').
+    description: Exact pinned ans-cli release tag from agentnameservice/ans-sdk-go that ships 'ans-cli readiness' (required unless cli-binary is set; never 'latest').
     required: false
-    default: v0.2.0
+    default: ""
   cli-binary:
     description: Optional path to a pre-built ans-cli binary (for development testing against a pinned SDK commit).
     required: false

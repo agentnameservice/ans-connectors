@@ -26,7 +26,8 @@ The [project contribution policy](https://github.com/agentnameservice/governance
    - Never commit private keys, certificates, API tokens, or credential-bearing URLs.
    - Reference required environment variables by name only in `evidence.secrets_env`.
    - Use only documented, allowlisted named identifiers in `tests.setup`, `tests.verify`, and `tests.connect` (never shell scripts or commands).
-   - Ordinary PR CI runs read-only metadata validation and does not execute submitted code, probe live endpoints, or register agents.
+   - Ordinary PR CI runs read-only metadata validation (`make validate`) and does not execute submitted code, probe live endpoints, or register agents. Both `ans.json` and `ans.yaml` manifests are validated through the same strict Go parser (`cmd/ans-recipe-import`) and receive identical feedback.
+   - Automated PR comments are posted by `.github/workflows/comment-readiness.yml` from the default branch once merged; until then (and whenever commenting is unavailable), validation results remain in the Actions job summary.
 6. **State actual evidence scope honestly:**
    - Distinguish `recipe_tested`, `client_tested`, and `live_identity_verified`.
    - Pre-registration recipes do not require a live `identity.agent_id`, production credentials, or source-owned CI.
