@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# Default-off post-merge invitation workflow for accepted ANS connector recipes.
+# Enable only after https://ansinfo.ai/blog/submit/ is live by setting the
+# repository variable ANS_BLOG_INVITE_ENABLED=true.
+name: Invite contributor to ANS community blog
+
+on:
+  pull_request_target:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Merged PR number to evaluate or replay
+        required: true
+        type: number
+      dry_run:
+        description: Preview decision without posting a comment
+        required: false
+        default: true
+        type: boolean
+      confirm_ambiguous:
+        description: Maintainer confirmation for material updates to existing recipes
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ans-blog-invite-${{ github.repository }}-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: false
+
+jobs:
+  invite:
+    name: Evaluate and optionally invite merged recipe author
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout trusted default branch only (never PR code)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Run post-merge invitation classifier
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ANS_BLOG_INVITE_ENABLED: ${{ vars.ANS_BLOG_INVITE_ENABLED || 'false' }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          IS_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRM_AMBIGUOUS: ${{ inputs.confirm_ambiguous }}
+        run: |
+          ARGS=(--pr "${PR_NUMBER}")
+          if [[ "${IS_DISPATCH}" != "true" || "${DRY_RUN}" != "true" ]]; then
+            ARGS+=(--send)
+          fi
+          if [[ "${CONFIRM_AMBIGUOUS}" == "true" ]]; then
+            ARGS+=(--confirm-ambiguous)
+          fi
+          python3 scripts/invite-blog-post.py "${ARGS[@]}"
