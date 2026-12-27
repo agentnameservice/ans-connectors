@@ -1,0 +1,54 @@
+{
+  "schema_version": "ans-readiness.v1",
+  "project": {
+    "name": "Example Remote MCP Service",
+    "description": "Starter template for a remote MCP service verified with ANS before sending application requests.",
+    "homepage": "https://example.org/mcp-service",
+    "docs_url": "https://example.org/mcp-service/docs",
+    "maintainer": "example-maintainers"
+  },
+  "source": {
+    "url": "https://github.com/example-org/example-mcp-service",
+    "ref": "UNRESOLVED",
+    "path": "examples/mcp"
+  },
+  "ans": {
+    "api_profile": "v1",
+    "install": {
+      "method": "sdk",
+      "package": "github.com/agentnameservice/ans-sdk-go",
+      "version": "v0.2.0",
+      "docs_url": "https://github.com/agentnameservice/ans-sdk-go/releases/tag/v0.2.0"
+    }
+  },
+  "identity": {
+    "host": "mcp.example.org",
+    "version": "v1.0.0"
+  },
+  "endpoint": {
+    "url": "https://mcp.example.org/mcp",
+    "protocol": "MCP",
+    "transports": [
+      "STREAMABLE-HTTP"
+    ],
+    "functions": [
+      {
+        "id": "echo",
+        "name": "echo",
+        "description": "Harmless read-only echo tool for verifying MCP connectivity after ANS peer verification.",
+        "read_only": true
+      }
+    ]
+  },
+  "tests": {
+    "setup": "local-loopback-tls-mcp",
+    "verify": "ans-sdk-go-verify-server-tls-hook",
+    "connect": "mcp-streamable-http-echo"
+  },
+  "evidence": {
+    "network": "offline",
+    "scope": [
+      "recipe_tested"
+    ]
+  }
+}

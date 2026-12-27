@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: Apache-2.0
+# Publishes or updates one idempotent readiness summary comment on pull
+# requests using only trusted GitHub workflow metadata and a validated
+# structured JSON summary artifact from the read-only `Validate recipes and
+# fixtures` workflow. Never checks out or executes untrusted PR code.
+name: Post readiness summary comment
+
+on:
+  workflow_run:
+    workflows: ["Validate recipes and fixtures"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: comment-readiness-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    name: Update PR readiness comment
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout trusted default branch for comment renderer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download structured validation summary artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/summary"
+          if ! gh run download "${RUN_ID}" --repo "${REPO}" -n ans-readiness-pr-summary -D "${RUNNER_TEMP}/summary"; then
+            echo "::warning::Unable to download ans-readiness-pr-summary artifact from run ${RUN_ID}; validation results remain visible in the Actions job summary."
+            exit 0
+          fi
+
+      - name: Verify PR head and publish idempotent bot comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          EVENT_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          SUMMARY_FILE="${RUNNER_TEMP}/summary/summary.json"
+          if [[ ! -f "${SUMMARY_FILE}" ]]; then
+            echo "::warning::Structured summary.json not found in artifact for run ${RUN_ID}; skipping PR comment."
+            exit 0
+          fi
+
+          # Establish originating PR strictly from trusted GitHub workflow metadata / API.
+          PR_NUMBER="${EVENT_PR_NUMBER}"
+          if [[ -z "${PR_NUMBER}" ]]; then
+            PR_NUMBER="$(gh api "repos/${REPO}/pulls?state=open&per_page=100" \
+              --jq --arg sha "${HEAD_SHA}" --arg repo "${HEAD_REPO}" \
+              '.[] | select(.head.sha == $sha and (.head.repo.full_name // "") == $repo) | .number' | head -n 1 || true)"
+          fi
+          if [[ ! "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
+            echo "::warning::No open pull request in ${REPO} matches workflow_run head ${HEAD_REPO}@${HEAD_SHA}; skipping stale or closed PR comment."
+            exit 0
+          fi
+
+          # Verify validation result corresponds to the PR's current head commit.
+          CURRENT_HEAD_SHA="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.head.sha')"
+          if [[ "${CURRENT_HEAD_SHA}" != "${HEAD_SHA}" ]]; then
+            echo "Skipping stale run ${RUN_ID}: validated commit ${HEAD_SHA} does not match current PR #${PR_NUMBER} head ${CURRENT_HEAD_SHA}."
+            exit 0
+          fi
+
+          # Render trusted Markdown from validated structured JSON.
+          BODY_FILE="${RUNNER_TEMP}/rendered-comment.md"
+          python3 scripts/render-pr-comment.py \
+            --summary "${SUMMARY_FILE}" \
+            --output "${BODY_FILE}" \
+            --head-sha "${HEAD_SHA}" \
+            --run-id "${RUN_ID}" \
+            --run-url "${RUN_URL}" \
+            --conclusion "${CONCLUSION}"
+
+          # Only consider comments authored by the intended GitHub Actions bot identity.
+          EXISTING_JSON="$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot" and (.body | contains("<!-- ans-readiness-check -->")))] | last // empty' || true)"
+
+          EXISTING_ID=""
+          if [[ -n "${EXISTING_JSON}" ]]; then
+            EXISTING_ID="$(printf '%s' "${EXISTING_JSON}" | jq -r '.id // empty')"
+            EXISTING_RUN="$(printf '%s' "${EXISTING_JSON}" | jq -r '.body // ""' | sed -n 's/.*<!-- ans-readiness-meta:head=[0-9a-fA-F]*:run=\([0-9]*\) -->.*/\1/p' | head -n 1)"
+            if [[ "${EXISTING_RUN}" =~ ^[0-9]+$ && "${EXISTING_RUN}" -gt "${RUN_ID}" ]]; then
+              echo "Skipping stale run ${RUN_ID}: existing bot comment ${EXISTING_ID} is from newer run ${EXISTING_RUN}."
+              exit 0
+            fi
+          fi
+
+          PAYLOAD="$(jq -n --rawfile body "${BODY_FILE}" '{body: $body}')"
+          if [[ -n "${EXISTING_ID}" ]]; then
+            if ! printf '%s' "${PAYLOAD}" | gh api "repos/${REPO}/issues/comments/${EXISTING_ID}" -X PATCH --input - >/dev/null; then
+              echo "::error::Failed to update bot comment ${EXISTING_ID} on PR #${PR_NUMBER}." >&2
+              exit 1
+            fi
+            echo "Updated bot readiness comment ${EXISTING_ID} on PR #${PR_NUMBER} (head ${HEAD_SHA}, run ${RUN_ID})."
+          else
+            if ! printf '%s' "${PAYLOAD}" | gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" -X POST --input - >/dev/null; then
+              echo "::error::Failed to create readiness comment on PR #${PR_NUMBER}." >&2
+              exit 1
+            fi
+            echo "Created bot readiness comment on PR #${PR_NUMBER} (head ${HEAD_SHA}, run ${RUN_ID})."
+          fi
